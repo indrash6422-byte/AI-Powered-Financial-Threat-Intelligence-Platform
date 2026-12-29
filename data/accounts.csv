@@ -1,0 +1,4 @@
+id,user_id,masked_account_number,account_type,account_status
+1,4,XXXX-XXXX-XXXX-4521,SAVINGS,ACTIVE
+2,4,XXXX-XXXX-XXXX-8834,CHECKING,ACTIVE
+3,2,XXXX-XXXX-XXXX-1120,SALARY,ACTIVE

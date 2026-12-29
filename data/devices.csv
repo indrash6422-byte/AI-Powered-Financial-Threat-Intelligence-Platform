@@ -1,0 +1,7 @@
+id,type,trusted
+DEV-USER-PRIMARY-PIXEL8,Google Pixel 8 (Android 14),True
+DEV-USER-LAPTOP-MACBOOK,MacBook Air M2 (macOS Chrome),True
+DEV-USER-WORK-WIN11,Windows 11 Work PC (Edge),True
+DEV-ROGUE-EMULATOR-881,Android VM Emulator / Rooted,False
+DEV-UNKNOWN-TOR-BROWSER,Tor Browser Linux (Hidden Node),False
+DEV-NEW-IPHONE-UNRECOGNIZED,iPhone 15 Pro (Unregistered UUID),False

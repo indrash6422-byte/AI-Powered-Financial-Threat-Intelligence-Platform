@@ -1,0 +1,7 @@
+name,lat,lon,is_home
+"Bengaluru, India",12.9716,77.5946,True
+"Mumbai, India",19.076,72.8777,False
+"Delhi, India",28.6139,77.209,False
+"Hyderabad, India",17.385,78.4867,False
+"London, UK",51.5074,-0.1278,False
+Singapore,1.3521,103.8198,False

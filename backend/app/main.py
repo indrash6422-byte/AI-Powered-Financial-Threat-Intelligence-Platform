@@ -1,0 +1,100 @@
+import logging
+from fastapi import FastAPI, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from app.config import settings
+from app.security.middleware import SecurityHeadersMiddleware, RequestSizeLimitMiddleware
+from app.routers import auth, transactions, fraud, investigation, ai, security, admin, demo
+
+# Configure structured logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+logger = logging.getLogger("fraud_detection_api")
+
+app = FastAPI(
+    title="FinSecure Sentinel™ — Fraud Risk Management System",
+    description=(
+        "Enterprise Core Banking Fraud Risk Management System (FRMS) for real-time transaction monitoring, "
+        "multi-contextual behavioral scoring, topological entity correlation, and automated regulatory reporting."
+    ),
+    version="2.4.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json"
+)
+
+# 1. Defense in Depth: Security Middleware
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RequestSizeLimitMiddleware)
+
+# 2. Secure CORS Configuration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+# 3. Safe Error Handling — Never leak stack traces, database credentials, or internal secrets
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail}
+    )
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    # Sanitize validation error details
+    errors = []
+    for err in exc.errors():
+        loc = " -> ".join([str(x) for x in err.get("loc", []) if x != "body"])
+        errors.append(f"{loc}: {err.get('msg')}")
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"detail": "Invalid request input parameters.", "errors": errors}
+    )
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    # Log full technical traceback on the server internally
+    logger.exception(f"Unhandled server error at {request.method} {request.url.path}: {exc}")
+    # Return safe, non-technical error to the client
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "An internal error occurred. Technical details have been securely logged."}
+    )
+
+# 4. Mount API Routers
+API_PREFIX = settings.API_V1_STR
+app.include_router(auth.router, prefix=API_PREFIX)
+app.include_router(transactions.router, prefix=API_PREFIX)
+app.include_router(fraud.router, prefix=API_PREFIX)
+app.include_router(investigation.router, prefix=API_PREFIX)
+app.include_router(ai.router, prefix=API_PREFIX)
+app.include_router(security.router, prefix=API_PREFIX)
+app.include_router(admin.router, prefix=API_PREFIX)
+app.include_router(demo.router, prefix=API_PREFIX)
+
+@app.get(f"{API_PREFIX}/health", tags=["System Health"])
+async def health_check():
+    return {
+        "status": "healthy",
+        "service": "FinSecure Sentinel FRMS",
+        "environment": "SANDBOX_SIMULATION",
+        "regulatory_mode": "ACTIVE",
+        "notice": "FinSecure Core Banking FRMS — Simulation Environment"
+    }
+
+@app.get("/", include_in_schema=False)
+async def root():
+    return {
+        "app": "FinSecure Sentinel™ — Enterprise Fraud Risk Management System",
+        "docs": "/docs",
+        "health": f"{settings.API_V1_STR}/health"
+    }
