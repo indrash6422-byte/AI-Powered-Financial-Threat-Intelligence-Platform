@@ -9,6 +9,11 @@ logger = logging.getLogger("fraud_engine.database")
 # Attempt PostgreSQL primary; fallback to SQLite if PostgreSQL fails to connect or is not running
 def get_db_engine():
     db_url = settings.DATABASE_URL
+
+if db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql+psycopg://", 1)
+elif db_url.startswith("postgresql://"):
+    db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
     try:
         if db_url.startswith("postgresql"):
             # Test engine with a fast connect timeout
