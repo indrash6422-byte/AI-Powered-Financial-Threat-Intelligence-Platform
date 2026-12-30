@@ -7,6 +7,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.config import settings
 from app.security.middleware import SecurityHeadersMiddleware, RequestSizeLimitMiddleware
 from app.routers import auth, transactions, fraud, investigation, ai, security, admin, demo
+from app.database import Base, engine
+
+from app.models.account import Account
+from app.models.audit_log import AuditLog
+from app.models.device import Device
+from app.models.fraud_alert import FraudAlert
+from app.models.security_event import SecurityEvent
+from app.models.transaction import Transaction
+from app.models.user import User
 
 # Configure structured logging
 logging.basicConfig(
@@ -26,6 +35,13 @@ app = FastAPI(
     redoc_url="/redoc",
     openapi_url="/openapi.json"
 )
+@app.on_event("startup")
+async def initialize_database():
+    logger.info("Initializing database tables...")
+
+    Base.metadata.create_all(bind=engine)
+
+    logger.info("Database tables initialized successfully.")
 
 # 1. Defense in Depth: Security Middleware
 app.add_middleware(SecurityHeadersMiddleware)
