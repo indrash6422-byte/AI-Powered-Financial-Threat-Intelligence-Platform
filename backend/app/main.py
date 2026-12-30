@@ -7,7 +7,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.config import settings
 from app.security.middleware import SecurityHeadersMiddleware, RequestSizeLimitMiddleware
 from app.routers import auth, transactions, fraud, investigation, ai, security, admin, demo
-from app.database import Base, engine
+from app.database import Base, engine, SessionLocal
+from app.security.password import hash_password
 
 from app.models.account import Account
 from app.models.audit_log import AuditLog
@@ -15,7 +16,7 @@ from app.models.device import Device
 from app.models.fraud_alert import FraudAlert
 from app.models.security_event import SecurityEvent
 from app.models.transaction import Transaction
-from app.models.user import User
+from app.models.user import User, UserRole
 
 # Configure structured logging
 logging.basicConfig(
@@ -38,10 +39,68 @@ app = FastAPI(
 @app.on_event("startup")
 async def initialize_database():
     logger.info("Initializing database tables...")
+    logger.info("Database driver in use: %s", engine.url.drivername)
 
     Base.metadata.create_all(bind=engine)
-
     logger.info("Database tables initialized successfully.")
+
+    # Seed each demo account independently. Existing users are never overwritten.
+    demo_users = [
+        {
+            "name": "System Administrator",
+            "email": "admin@finsecure.com",
+            "password": "AdminSecurePass123!",
+            "role": UserRole.ADMIN,
+        },
+        {
+            "name": "Elena Rostova (Lead Analyst)",
+            "email": "analyst@finsecure.com",
+            "password": "AnalystPass123!",
+            "role": UserRole.FRAUD_ANALYST,
+        },
+        {
+            "name": "Marcus Vance (Risk Manager)",
+            "email": "manager@finsecure.com",
+            "password": "ManagerPass123!",
+            "role": UserRole.MANAGER,
+        },
+        {
+            "name": "Rahul Sharma (Customer)",
+            "email": "customer@finsecure.com",
+            "password": "CustomerPass123!",
+            "role": UserRole.CUSTOMER,
+        },
+    ]
+
+    db = SessionLocal()
+    try:
+        created_count = 0
+        for item in demo_users:
+            existing_user = db.query(User).filter(
+                User.email == item["email"]
+            ).first()
+
+            if existing_user:
+                logger.info("Demo account already exists: %s", item["email"])
+                continue
+
+            db.add(User(
+                name=item["name"],
+                email=item["email"],
+                password_hash=hash_password(item["password"]),
+                role=item["role"],
+                mfa_enabled=True,
+            ))
+            created_count += 1
+
+        db.commit()
+        logger.info("Demo account seeding complete. Newly created: %s", created_count)
+    except Exception:
+        db.rollback()
+        logger.exception("Demo account seeding failed.")
+        raise
+    finally:
+        db.close()
 
 # 1. Defense in Depth: Security Middleware
 app.add_middleware(SecurityHeadersMiddleware)
